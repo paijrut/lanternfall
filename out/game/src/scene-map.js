@@ -6,16 +6,52 @@ import { CARDS } from './cards.js';
 import { RELICS } from './relics.js';
 import { alpha, clamp, fillRound, halo, panel, strokeRound, text, easeOut } from './draw.js';
 import { archiveBackdrop, drawMotes, drawRoomIcon } from './art.js';
+import { drawEmblem } from './emblems.js';
 import { drawHealthBar, drawStatusRow, drawButton, drawTooltip } from './ui.js';
 import { roomsOf } from './map.js';
 
-const MAP = { x0: 360, dx: 158, top: 112, bottom: 642, columns: RULES.mapColumns };
+const MAP = { x0: 392, dx: 128, top: 108, bottom: 648, columns: RULES.mapColumns };
 
 /** Where a room sits on the board: its column and its depth. */
 function roomPoint(floor, col) {
   const y = MAP.bottom - (floor / (RULES.mapFloors - 1)) * (MAP.bottom - MAP.top);
-  const x = MAP.x0 + 40 + (col / (MAP.columns - 1)) * (MAP.dx * (MAP.columns - 1));
-  return { x, y };
+  // The road wanders a little: each floor's rooms lean against its neighbours, never in a ruler line.
+  const base = MAP.x0 + 40 + (col / (MAP.columns - 1)) * (MAP.dx * (MAP.columns - 1));
+  const drift = Math.sin(floor * 1.7 + col * 2.1) * 20 + Math.cos(floor * 0.9 + col) * 8;
+  return { x: base + drift, y };
+}
+
+/** The stairway the chart is pinned to: an illustrated shaft of steps and arches behind the rooms. */
+function drawShaft(ctx, time) {
+  const top = 96;
+  const bottom = 690;
+  const left = 344;
+  const width = 582;
+  for (let i = 0; i < 14; i += 1) {
+    const t = i / 13;
+    const y = bottom - t * (bottom - top);
+    const inset = 30 + t * 90;
+    ctx.strokeStyle = `rgba(120, 190, 195, ${0.05 + t * 0.05})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(left + inset, y);
+    ctx.lineTo(left + width - inset, y);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(8, 24, 34, ${0.10 + t * 0.12})`;
+    ctx.fillRect(left + inset, y - 5, width - inset * 2, 5);
+  }
+  // Two arches receding up the shaft, and the lamp at the very bottom of it.
+  [0.28, 0.62].forEach((t) => {
+    const y = bottom - t * (bottom - top);
+    const w = 260 - t * 90;
+    ctx.strokeStyle = `rgba(120, 200, 200, ${0.10 - t * 0.03})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(left + width / 2 - w / 2, y);
+    ctx.quadraticCurveTo(left + width / 2, y - w * 0.5, left + width / 2 + w / 2, y);
+    ctx.stroke();
+  });
+  halo(ctx, left + width / 2, bottom - 16, 190, PALETTE.brass, 0.16 + Math.sin(time * 1.4) * 0.02);
 }
 
 const KIND_LABEL = {
@@ -137,7 +173,7 @@ export class MapScene {
       ctx.strokeStyle = alpha(PALETTE.brass, 0.55);
       ctx.lineWidth = 1.4;
       ctx.stroke();
-      drawRoomIcon(ctx, relic.emblem === 'ward' ? 'treasure' : 'rest', x, box.y + 146, 14, alpha(PALETTE.brassLight, 0.9));
+      drawEmblem(ctx, relic.emblem, x, box.y + 146, 15, alpha(PALETTE.brassLight, 0.9));
     });
 
     // The legend: every room kind, so the marks on the road are never a puzzle.
@@ -171,6 +207,8 @@ export class MapScene {
       border: alpha(PALETTE.teal, 0.18),
     });
 
+    drawShaft(ctx, this.time);
+
     // Stairways first, under the rooms.
     rooms.forEach((room) => {
       const from = roomPoint(room.floor, room.col);
@@ -178,12 +216,12 @@ export class MapScene {
         const to = rooms.find((r) => r.id === id);
         if (!to) return;
         const end = roomPoint(to.floor, to.col);
-        const live = visited.has(room.id) && (visited.has(to.id) || available.has(to.id));
+        const live = visited.has(room.id) && visited.has(to.id);
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(from.x, from.y - 18);
-        ctx.quadraticCurveTo((from.x + end.x) / 2 + 10, (from.y + end.y) / 2, end.x, end.y + 18);
-        ctx.strokeStyle = live ? alpha(PALETTE.teal, 0.8) : 'rgba(155, 190, 205, 0.34)';
+        ctx.moveTo(from.x, from.y - 17);
+        ctx.quadraticCurveTo((from.x + end.x) / 2 + 10, (from.y + end.y) / 2, end.x, end.y + 17);
+        ctx.strokeStyle = live ? alpha(PALETTE.teal, 0.8) : 'rgba(170, 205, 215, 0.5)';
         ctx.lineWidth = live ? 2.8 : 1.6;
         if (!live) ctx.setLineDash([4, 6]);
         if (live) {
@@ -192,6 +230,13 @@ export class MapScene {
         }
         ctx.stroke();
         ctx.restore();
+        // Small pins where a stairway leaves and lands, so a branch never floats free.
+        [from, end].forEach((node, i) => {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y + (i === 0 ? -17 : 17), 2.6, 0, Math.PI * 2);
+          ctx.fillStyle = live ? alpha(PALETTE.teal, 0.9) : 'rgba(170, 205, 215, 0.55)';
+          ctx.fill();
+        });
       });
     });
 
@@ -205,20 +250,20 @@ export class MapScene {
       const r = room.kind === 'boss' ? 24 : 20;
 
       if (canEnter) {
-        halo(ctx, point.x, point.y, 46 + pulse * 10, PALETTE.brass, 0.28 + pulse * 0.16);
+        halo(ctx, point.x, point.y, 44 + pulse * 10, PALETTE.brass, 0.24 + pulse * 0.14);
       }
       ctx.beginPath();
       ctx.arc(point.x, point.y, r, 0, Math.PI * 2);
       const fill = seen
         ? ctx.createLinearGradient(point.x, point.y - r, point.x, point.y + r)
         : ctx.createLinearGradient(point.x, point.y - r, point.x, point.y + r);
-      fill.addColorStop(0, seen ? 'rgba(38, 92, 96, 0.98)' : 'rgba(14, 32, 43, 0.96)');
-      fill.addColorStop(1, seen ? 'rgba(14, 44, 50, 0.98)' : 'rgba(6, 17, 24, 0.98)');
+      fill.addColorStop(0, seen ? 'rgba(28, 68, 74, 0.95)' : 'rgba(14, 32, 43, 0.96)');
+      fill.addColorStop(1, seen ? 'rgba(11, 34, 40, 0.98)' : 'rgba(6, 17, 24, 0.98)');
       ctx.fillStyle = fill;
       ctx.fill();
-      const stroke = isCurrent ? PALETTE.gold : canEnter ? PALETTE.brassLight : seen ? alpha(PALETTE.teal, 0.6) : 'rgba(150, 180, 190, 0.28)';
+      const stroke = isCurrent ? PALETTE.gold : canEnter ? alpha(PALETTE.brass, 0.85) : seen ? alpha(PALETTE.teal, 0.5) : 'rgba(150, 180, 190, 0.28)';
       ctx.strokeStyle = stroke;
-      ctx.lineWidth = isCurrent ? 3 : canEnter ? 2.4 : 1.4;
+      ctx.lineWidth = isCurrent ? 3 : canEnter ? 2 : 1.4;
       ctx.stroke();
       drawRoomIcon(
         ctx,
@@ -277,16 +322,30 @@ export class MapScene {
         baseline: 'middle',
       });
     } else {
-      text(ctx, 'Hover a room to read what waits.', box.x + 18, box.y + 60, { size: 13, color: alpha(PALETTE.muted, 0.85), baseline: 'middle' });
+      drawRoomIcon(ctx, 'boss', box.x + 44, box.y + 74, 44, alpha(PALETTE.brass, 0.85));
+      text(ctx, 'The Hollow Lantern', box.x + 18, box.y + 124, { size: 19, font: FONT.serif, color: PALETTE.parchment, baseline: 'middle' });
+      text(ctx, 'Twelve floors below the archive, a', box.x + 18, box.y + 152, { size: 12.5, color: alpha(PALETTE.parchment, 0.75), baseline: 'middle' });
+      text(ctx, 'lantern waits with an eye open.', box.x + 18, box.y + 170, { size: 12.5, color: alpha(PALETTE.parchment, 0.75), baseline: 'middle' });
+      text(ctx, 'Hover a room to read what waits.', box.x + 18, box.y + 208, { size: 12, color: alpha(PALETTE.muted, 0.9), baseline: 'middle' });
+      const reached = run.floors.filter((floor) => floor.some((r) => r.visited)).length;
+      text(ctx, `FLOOR ${reached} OF ${RULES.mapFloors}`, box.x + 18, box.y + 250, {
+        size: 10,
+        weight: '700',
+        color: alpha(PALETTE.muted, 0.95),
+        spacing: 1.8,
+        baseline: 'middle',
+      });
+      fillRound(ctx, box.x + 18, box.y + 266, box.w - 36, 8, 4, 'rgba(6, 18, 26, 0.9)');
+      fillRound(ctx, box.x + 18, box.y + 266, Math.max(8, (box.w - 36) * (reached / RULES.mapFloors)), 8, 4, alpha(PALETTE.teal, 0.9));
     }
 
     // The deck, listed by name: what the keeper is bringing down.
-    const deckBox = { x: 962, y: 520, w: 290, h: 180 };
+    const deckBox = { x: 962, y: 520, w: 290, h: 172 };
     panel(ctx, deckBox.x, deckBox.y, deckBox.w, deckBox.h, { radius: 14, fill: ['rgba(12, 30, 42, 0.85)', 'rgba(5, 14, 21, 0.95)'] });
     text(ctx, `DECK · ${run.deck.length} CARDS`, deckBox.x + 16, deckBox.y + 22, { size: 9.5, weight: '700', color: alpha(PALETTE.muted, 0.9), spacing: 1.8, baseline: 'middle' });
     const counts = new Map();
     run.deck.forEach((c) => counts.set(c.id, (counts.get(c.id) ?? 0) + 1));
-    const shown = [...counts.entries()].slice(0, 8);
+    const shown = [...counts.entries()].slice(0, 6);
     shown.forEach(([id, count], i) => {
       const def = CARDS[id];
       const y = deckBox.y + 48 + i * 18;

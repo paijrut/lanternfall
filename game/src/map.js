@@ -52,8 +52,11 @@ export function generateMap(rng) {
     const here = floors[floor];
     const below = floors[floor + 1];
     here.forEach((room) => {
-      const byDistance = below.slice().sort((a, b) => Math.abs(a.col - room.col) - Math.abs(b.col - room.col));
-      const links = below.length === 1 ? 1 : rng.chance(0.55) ? 2 : 1;
+      const near = below
+        .filter((r) => Math.abs(r.col - room.col) <= 1.2)
+        .sort((a, b) => Math.abs(a.col - room.col) - Math.abs(b.col - room.col));
+      const byDistance = near.length > 0 ? near : below.slice().sort((a, b) => Math.abs(a.col - room.col) - Math.abs(b.col - room.col)).slice(0, 1);
+      const links = byDistance.length === 1 ? 1 : rng.chance(0.5) ? 2 : 1;
       room.next = byDistance.slice(0, links).map((r) => r.id);
     });
     // No room may be stranded: anything below with no stairway gets one from the nearest above.

@@ -41,6 +41,8 @@ export function cardSlot(index, count, hovered) {
 export class CombatScene {
   constructor(game) {
     this.game = game;
+    /** A staged frame holds its floats still, so a screenshot reads the same every time. */
+    this.frozen = false;
     this.floats = [];
     this.shake = 0;
     this.hoverCard = -1;
@@ -228,6 +230,7 @@ export class CombatScene {
 
   update(dt) {
     this.time += dt;
+    if (this.frozen) return;
     this.floats.forEach((f) => {
       f.life -= dt;
       f.y += f.vy * dt;
@@ -257,7 +260,9 @@ export class CombatScene {
 
     this.drawTopBar(ctx);
     this.drawPlayerPanel(ctx);
+    this.drawDais(ctx);
     this.drawEnemies(ctx);
+    this.drawLedge(ctx);
     drawKeeper(ctx, BOARD.keeper.x, BOARD.keeper.y, this.time, 0);
 
     if (this.banner.life > 0 && this.banner.text) this.drawBanner(ctx);
@@ -367,12 +372,20 @@ export class CombatScene {
     // The powers the keeper has laid down, then the relics.
     const powers = Object.entries(combat.player.powers).filter(([, value]) => value > 0);
     powers.forEach(([kind, value], i) => {
-      const px = box.x + 16 + i * 52;
-      text(ctx, kind === 'beacon' ? `BEACON ${value}` : `VOW ${value}`, px, box.y + 108, {
-        size: 9.5,
+      const px = box.x + 16 + i * 82;
+      const label = kind === 'beacon' ? `BEACON ${value}` : `VOW ${value}`;
+      ctx.save();
+      ctx.font = `700 10px ${FONT.sans}`;
+      const width = ctx.measureText(label).width + 18;
+      ctx.restore();
+      fillRound(ctx, px, box.y + 100, width, 18, 9, 'rgba(58, 44, 96, 0.85)');
+      strokeRound(ctx, px, box.y + 100, width, 18, 9, alpha('#c8b6f5', 0.7), 1);
+      text(ctx, label, px + width / 2, box.y + 109, {
+        size: 10,
         weight: '700',
-        color: PALETTE.violet,
-        spacing: 1.2,
+        color: '#dcd2ff',
+        align: 'center',
+        spacing: 1.1,
         baseline: 'middle',
       });
     });
@@ -407,19 +420,115 @@ export class CombatScene {
     return { x: box.x + 14 + index * 40, y: box.y + 150, w: 36, h: 36 };
   }
 
+  /** The flooded step the enemies hold: they stand on stone, in water, lit from the keeper's side. */
+  drawDais(ctx) {
+    const count = this.combat.enemies.length;
+    const slots = ENEMY_SLOTS[Math.min(2, Math.max(0, count - 1))];
+    const left = Math.min(...slots) - 120;
+    const right = Math.max(...slots) + 120;
+    const top = 344;
+    ctx.save();
+    // The step itself: a slab in perspective, its front face falling away from the light.
+    ctx.beginPath();
+    ctx.moveTo(left, top + 16);
+    ctx.quadraticCurveTo(640, top - 8, right, top + 16);
+    ctx.lineTo(right - 26, top + 62);
+    ctx.quadraticCurveTo(640, top + 88, left + 26, top + 62);
+    ctx.closePath();
+    const stone = ctx.createLinearGradient(0, top, 0, top + 90);
+    stone.addColorStop(0, 'rgba(36, 74, 84, 0.55)');
+    stone.addColorStop(0.45, 'rgba(18, 44, 54, 0.72)');
+    stone.addColorStop(1, 'rgba(6, 18, 26, 0.1)');
+    ctx.fillStyle = stone;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 200, 200, 0.22)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(left, top + 16);
+    ctx.quadraticCurveTo(640, top - 8, right, top + 16);
+    ctx.stroke();
+    // Water lying on the step, catching the lantern.
+    ctx.beginPath();
+    ctx.moveTo(left + 10, top + 30);
+    ctx.quadraticCurveTo(640, top + 8, right - 10, top + 30);
+    ctx.lineTo(right - 22, top + 54);
+    ctx.quadraticCurveTo(640, top + 74, left + 22, top + 54);
+    ctx.closePath();
+    const water = ctx.createLinearGradient(left, top + 20, right, top + 70);
+    water.addColorStop(0, 'rgba(120, 210, 205, 0.16)');
+    water.addColorStop(0.5, 'rgba(60, 140, 150, 0.10)');
+    water.addColorStop(1, 'rgba(120, 210, 205, 0.16)');
+    ctx.fillStyle = water;
+    ctx.fill();
+    halo(ctx, left + 120, top + 44, 240, PALETTE.brass, 0.10);
+    ctx.restore();
+  }
+
+  /** A wet stone step for the keeper, so the board is a room and not a diagram. */
+  drawLedge(ctx) {
+    const { x, y } = BOARD.keeper;
+    ctx.save();
+    // The slab, in the same perspective as the enemies' step.
+    ctx.beginPath();
+    ctx.moveTo(x - 96, y + 2);
+    ctx.quadraticCurveTo(x + 6, y - 14, x + 104, y + 2);
+    ctx.lineTo(x + 84, y + 30);
+    ctx.quadraticCurveTo(x + 6, y + 46, x - 78, y + 30);
+    ctx.closePath();
+    const slab = ctx.createLinearGradient(0, y - 10, 0, y + 44);
+    slab.addColorStop(0, 'rgba(44, 84, 92, 0.6)');
+    slab.addColorStop(0.5, 'rgba(20, 48, 58, 0.75)');
+    slab.addColorStop(1, 'rgba(6, 18, 26, 0.08)');
+    ctx.fillStyle = slab;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(130, 210, 205, 0.24)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x - 96, y + 2);
+    ctx.quadraticCurveTo(x + 6, y - 14, x + 104, y + 2);
+    ctx.stroke();
+    // The lantern's pool on the wet stone, and the contact shadow of the coat.
+    const pool = ctx.createRadialGradient(x + 40, y + 6, 6, x + 40, y + 6, 120);
+    pool.addColorStop(0, 'rgba(255, 226, 168, 0.22)');
+    pool.addColorStop(0.55, 'rgba(140, 190, 170, 0.08)');
+    pool.addColorStop(1, 'rgba(30, 70, 80, 0)');
+    ctx.fillStyle = pool;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x - 2, y + 2, 52, 11, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(2, 8, 12, 0.55)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   drawEnemies(ctx) {
     const combat = this.combat;
     const count = combat.enemies.length;
     const slots = ENEMY_SLOTS[Math.min(2, Math.max(0, count - 1))];
     this.hits.enemies = [];
+    const aimed = this.selected >= 0 && CARDS[combat.piles.hand[this.selected]?.id ?? '']?.target === 'enemy';
     combat.enemies.forEach((enemy, index) => {
       const x = slots[Math.min(index, slots.length - 1)];
       const dead = enemy.dead;
+      const mark = aimed && this.hoverEnemy === enemy.slot && !dead;
       const deathFade = this.deaths.find((d) => d.slot === enemy.slot);
       if (dead && !deathFade) return;
       const fade = dead ? deathFade.life : 1;
       ctx.save();
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = fade * (aimed && !mark ? 0.62 : 1);
+      if (mark) {
+        const pulse = 0.5 + Math.sin(this.time * 6) * 0.5;
+        halo(ctx, x, 300, 130, PALETTE.teal, 0.16);
+        ctx.save();
+        ctx.strokeStyle = alpha(PALETTE.teal, 0.55 + pulse * 0.35);
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([12, 9]);
+        ctx.lineDashOffset = -this.time * 40;
+        ctx.beginPath();
+        ctx.ellipse(x, 316, 96, 118, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       const scale = enemy.def.tier === 'boss' ? 1.7 : enemy.def.tier === 'elite' ? 1.4 : 1.22;
       drawEnemyArt(ctx, enemy.art, x, 352, scale, this.time, { hurt: enemy.hurt * 0.9 });
       if (enemy.hurt > 0) enemy.hurt = Math.max(0, enemy.hurt - 0.06);
@@ -436,11 +545,11 @@ export class CombatScene {
       // Intent, above the head.
       if (!dead && combat.phase !== 'won') {
         const intent = combat.intentOf(enemy);
-        drawIntentBubble(ctx, x, 352 - (ART_HEIGHT[enemy.art] ?? 150) * scale - 16, intent, this.time);
+        drawIntentBubble(ctx, x, 352 - (ART_HEIGHT[enemy.art] ?? 150) * scale - 34, intent, this.time);
       }
 
       // Name, health, then the status chips.
-      text(ctx, enemy.name, x, 378, {
+      text(ctx, enemy.name, x, 364, {
         size: 15,
         weight: '600',
         color: dead ? alpha(PALETTE.parchment, 0.5) : PALETTE.parchment,
@@ -449,9 +558,9 @@ export class CombatScene {
         shadow: 'rgba(0,0,0,0.75)',
       });
       const barW = 176;
-      drawHealthBar(ctx, x - barW / 2, 388, barW, 20, Math.max(0, enemy.hp), enemy.maxHp, { fill: enemy.def.tier === 'boss' ? '#b8452f' : PALETTE.blood });
-      if (enemy.block > 0) drawBlockChip(ctx, x + barW / 2 + 20, 398, enemy.block, 13);
-      drawStatusRow(ctx, { ...enemy.status, strength: enemy.strength }, x - 18, 420, {});
+      drawHealthBar(ctx, x - barW / 2, 378, barW, 20, Math.max(0, enemy.hp), enemy.maxHp, { fill: enemy.def.tier === 'boss' ? '#b8452f' : PALETTE.blood });
+      if (enemy.block > 0) drawBlockChip(ctx, x + barW / 2 + 20, 386, enemy.block, 13);
+      drawStatusRow(ctx, { ...enemy.status, strength: enemy.strength }, x - 18, 414, {});
 
       this.hits.enemies.push({ slot: enemy.slot, x: x - 74, y: 160, w: 148, h: 270 });
       ctx.restore();
@@ -505,14 +614,34 @@ export class CombatScene {
     const toX = this.pointer.x;
     const toY = this.pointer.y;
     ctx.save();
-    ctx.strokeStyle = alpha(PALETTE.teal, 0.85);
-    ctx.lineWidth = 3;
-    ctx.shadowColor = alpha(PALETTE.teal, 0.8);
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.moveTo(fromX, fromY);
-    ctx.quadraticCurveTo((fromX + toX) / 2, Math.min(fromY, toY) - 120, toX, toY);
-    ctx.stroke();
+    const ctrl = { x: (fromX + toX) / 2, y: Math.min(fromY, toY) - 130 };
+    const arcAt = (t) => ({
+      x: (1 - t) * (1 - t) * fromX + 2 * (1 - t) * t * ctrl.x + t * t * toX,
+      y: (1 - t) * (1 - t) * fromY + 2 * (1 - t) * t * ctrl.y + t * t * toY,
+    });
+    // A tapered ribbon: a wide, faint wash under a bright spine, drawn as a curve of segments.
+    [[9, 0.14], [5, 0.32], [2.4, 0.95]].forEach(([width, opacity]) => {
+      ctx.strokeStyle = alpha(PALETTE.teal, opacity);
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i += 1) {
+        const point = arcAt(i / 24);
+        if (i === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+      }
+      ctx.shadowColor = alpha(PALETTE.teal, 0.7);
+      ctx.shadowBlur = width * 2.2;
+      ctx.stroke();
+    });
+    // Embers travelling down the arc toward the mark.
+    for (let i = 0; i < 5; i += 1) {
+      const t = ((this.time * 0.55 + i * 0.2) % 1);
+      const point = arcAt(t);
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = alpha(PALETTE.teal, 0.9);
+      ctx.fill();
+    }
     ctx.beginPath();
     const angle = Math.atan2(toY - Math.min(fromY, toY), toX - (fromX + toX) / 2);
     ctx.moveTo(toX, toY);

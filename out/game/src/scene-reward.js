@@ -8,7 +8,7 @@ import { RELICS } from './relics.js';
 import { alpha, halo, panel, text } from './draw.js';
 import { archiveBackdrop, drawMotes, drawRoomIcon } from './art.js';
 import { drawEmblem } from './emblems.js';
-import { drawButton, drawCardFace } from './ui.js';
+import { drawButton, drawCardFace, drawHealthBar } from './ui.js';
 
 const CARD = { w: 198, h: 272 };
 
@@ -69,6 +69,33 @@ export class RewardScene {
     drawMotes(ctx, this.time, 24, 19);
     halo(ctx, 640, 300, 420, PALETTE.brass, 0.10);
 
+    const run = this.game.run;
+    // The run's own strip along the top: health, gold and the deck, so a spoils screen still says where you are.
+    panel(ctx, 344, 24, 592, 44, { radius: 12, fill: ['rgba(13, 34, 47, 0.9)', 'rgba(6, 17, 25, 0.95)'] });
+    drawHealthBar(ctx, 362, 35, 150, 20, run.hp, run.maxHp, { fill: PALETTE.blood });
+    ctx.beginPath();
+    ctx.arc(552, 45, 10, 0, Math.PI * 2);
+    const coinHud = ctx.createLinearGradient(542, 35, 542, 55);
+    coinHud.addColorStop(0, '#fbe6a8');
+    coinHud.addColorStop(1, '#a97a35');
+    ctx.fillStyle = coinHud;
+    ctx.fill();
+    text(ctx, String(run.gold), 568, 46, { size: 15, weight: '700', color: PALETTE.gold, baseline: 'middle' });
+    text(ctx, `DECK ${run.deck.length}`, 636, 46, { size: 11, weight: '700', color: alpha(PALETTE.parchment, 0.85), spacing: 1.4, baseline: 'middle' });
+    text(ctx, `FLOOR ${(run.floorOf(run.current) ?? 0) + 1}`, 728, 46, { size: 11, weight: '700', color: alpha(PALETTE.muted, 1), spacing: 1.4, baseline: 'middle' });
+    run.relics.slice(0, 4).forEach((id, i) => {
+      const relic = RELICS[id];
+      const rx = 806 + i * 30;
+      ctx.beginPath();
+      ctx.arc(rx, 46, 11, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(8, 22, 30, 0.95)';
+      ctx.fill();
+      ctx.strokeStyle = alpha(PALETTE.brass, 0.6);
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      drawEmblem(ctx, relic.emblem, rx, 46, 13, alpha(PALETTE.brassLight, 0.9));
+    });
+
     const kind = this.game.run.room?.kind ?? 'battle';
     text(ctx, kind === 'elite' ? 'THE WARDEN FALLS' : 'THE ROOM IS CLEAR', 640, 96, {
       size: 12,
@@ -87,7 +114,7 @@ export class RewardScene {
       baseline: 'middle',
       shadow: 'rgba(0,0,0,0.6)',
     });
-    text(ctx, 'Take one card. Leave the rest where they lie.', 640, 176, {
+    text(ctx, 'The gold and any relic are already yours. Take one card, or leave them all.', 640, 176, {
       size: 14,
       color: alpha(PALETTE.muted, 1),
       align: 'center',
@@ -138,7 +165,7 @@ export class RewardScene {
       text(ctx, `press ${i + 1}`, slot.x + CARD.w / 2, slot.y + CARD.h + 26, {
         size: 12.5,
         weight: '600',
-        color: alpha(PALETTE.parchment, 0.75),
+        color: alpha(PALETTE.parchment, 0.92),
         align: 'center',
         baseline: 'middle',
         spacing: 0.8,

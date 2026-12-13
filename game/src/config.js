@@ -9,7 +9,7 @@ export const BOARD = {
   topBar: 64,
   enemyRow: { top: 96, bottom: 372 },
   playerPanel: { x: 28, y: 82, w: 306, h: 226 },
-  keeper: { x: 398, y: 424 },
+  keeper: { x: 398, y: 452 },
   energy: { x: 96, y: 556, r: 52 },
   hand: { top: 472, cardW: 164, cardH: 224, gap: 16, fan: 0.035 },
   endTurn: { x: 1092, y: 650, w: 172, h: 52 },

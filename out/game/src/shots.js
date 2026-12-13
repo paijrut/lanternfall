@@ -65,6 +65,7 @@ function stagedFight(game, seed, { floor, kinds, enemies, hand, relics, hp, gold
   game.run = run;
   const scene = new CombatScene(game);
   scene.floats = [];
+  scene.frozen = true;
   if (floats) floats.forEach(([label, x, y, color, size]) => scene.spawnFloat(label, x, y, color ?? '#ffd79a', size ?? 30));
   scene.banner = { text: '', life: 0 };
   return { run, scene };
@@ -85,8 +86,16 @@ export function stageShot(game, name, seed) {
     run.stats = { rooms: 6, kills: 9, cardsPlayed: 34, damage: 182 };
     // The floors above the keeper stand: a walked road, then the choice still open.
     run.floors.forEach((floor) => floor.forEach((room) => {
-      if (room.floor < 5) room.visited = room.floor < 5;
+      if (room.floor < 5) room.visited = false;
     }));
+    let walked = run.floors[0][0];
+    walked.visited = true;
+    for (let floor = 1; floor <= 4; floor += 1) {
+      const below = run.floors[floor].filter((room) => walked.next.includes(room.id));
+      if (!below.length) break;
+      walked = below[0];
+      walked.visited = true;
+    }
     const scene = new MapScene(game);
     const target = run.choices[Math.min(1, run.choices.length - 1)];
     if (target) scene.onPointer(...[0]);
@@ -100,7 +109,7 @@ export function stageShot(game, name, seed) {
     const run = runAt(seed, 4, 'elite');
     run.hp = 41;
     run.gold = 84;
-    run.relics = ['brass-thimble', 'salt-pouch'];
+    run.relics = ['brass-thimble', 'salt-pouch', 'ember-glass'];
     const reward = {
       gold: 34,
       cards: [CARDS['pyre-brand'], CARDS['lighthouse-beam'], CARDS['salt-circle']],
@@ -132,10 +141,11 @@ export function stageShot(game, name, seed) {
     scene.onPointer(836 - 60, 240);
     scene.pointer = { x: 836, y: 262 };
     scene.floats = [];
-    scene.spawnFloat('-14', 470, 300, '#ffd79a', 40);
-    scene.spawnFloat('VULNERABLE', 520, 336, '#d8b6f2', 15);
-    scene.spawnFloat('-7', 640, 330, '#ff9c8c', 28);
-    scene.spawnFloat('+9', 380, 300, '#a9e6df', 26);
+    scene.spawnFloat('-14', 966, 268, '#ffdcab', 40);
+    scene.spawnFloat('-7', 1030, 318, '#ffb3a4', 26);
+    scene.spawnFloat('+9', 348, 344, '#a9e6df', 26);
+    run.stats = { rooms: 8, kills: 12, cardsPlayed: 52, damage: 291 };
+    scene.combat.enemies[2].hp = 11;
     game.run = run;
     game.current = scene;
     game.sceneName = 'combat';
@@ -157,12 +167,15 @@ export function stageShot(game, name, seed) {
   });
   scene.combat.enemies[0].status.vulnerable = 2;
   scene.combat.enemies[0].strength = 2;
+  scene.combat.enemies[0].hp = 16;
+  scene.combat.enemies[0].maxHp = 28;
   scene.combat.enemies[1].status.burn = 3;
-  scene.combat.enemies[1].hp = 14;
+  scene.combat.enemies[1].hp = 9;
+  run.stats = { rooms: 5, kills: 7, cardsPlayed: 31, damage: 164 };
   scene.combat.player.powers.beacon = 3;
-  scene.spawnFloat('-12', 596, 300, '#ffd79a', 42);
-  scene.spawnFloat('-14', 1008, 296, '#ff9c8c', 30);
-  scene.spawnFloat('BLOCKED', 1030, 336, '#8fd6d0', 14);
+  scene.spawnFloat('-12', 596, 288, '#ffdcab', 42);
+  scene.spawnFloat('-14', 992, 296, '#ffb3a4', 30);
+  scene.spawnFloat('BLOCKED', 1058, 260, '#a8ecdf', 13);
   scene.onPointer(640, 452);
   scene.pointer = { x: 640, y: 452 };
   game.run = run;

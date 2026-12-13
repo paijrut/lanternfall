@@ -300,236 +300,420 @@ export function drawEnemyArt(ctx, art, x, y, scale, time, opts = {}) {
   ctx.restore();
 }
 
+
+/** Fill a shape twice: a shaded gradient body, then the lantern's warm rim inside its own edge. */
+function shadedShape(ctx, build, shades, opts = {}) {
+  const top = opts.top ?? -180;
+  const bottom = opts.bottom ?? 4;
+  ctx.save();
+  ctx.beginPath();
+  build(ctx);
+  const body = ctx.createLinearGradient(0, top, 0, bottom);
+  body.addColorStop(0, shades.lit);
+  body.addColorStop(0.5, shades.mid);
+  body.addColorStop(1, shades.dark);
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.clip();
+  // The keeper's lantern is the only warm light: it falls on every left edge in the room.
+  const rim = ctx.createLinearGradient(-90, -40, 40, -60);
+  rim.addColorStop(0, 'rgba(255, 231, 179, 0.55)');
+  rim.addColorStop(0.4, 'rgba(255, 231, 179, 0.16)');
+  rim.addColorStop(1, 'rgba(255, 231, 179, 0)');
+  ctx.fillStyle = rim;
+  ctx.fillRect(-140, -300, 340, 340);
+  // The archive's own cold light on the far side, so shapes turn instead of reading flat.
+  const cool = ctx.createLinearGradient(60, -40, -20, -60);
+  cool.addColorStop(0, 'rgba(110, 220, 214, 0.28)');
+  cool.addColorStop(1, 'rgba(110, 220, 214, 0)');
+  ctx.fillStyle = cool;
+  ctx.fillRect(-40, -300, 220, 340);
+  // Occlusion where the shape meets the water.
+  const foot = ctx.createLinearGradient(0, bottom - 46, 0, bottom);
+  foot.addColorStop(0, 'rgba(2, 8, 12, 0)');
+  foot.addColorStop(1, 'rgba(2, 8, 12, 0.62)');
+  ctx.fillStyle = foot;
+  ctx.fillRect(-140, bottom - 50, 300, 60);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  build(ctx);
+  ctx.strokeStyle = opts.edge ?? 'rgba(3, 12, 17, 0.55)';
+  ctx.lineWidth = opts.weight ?? 3;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A limb or tendril: a tapered filled shape rather than a pen line. */
+function limb(ctx, x0, y0, x1, y1, wide, narrow = 1.5) {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const nx = Math.cos(a + Math.PI / 2);
+  const ny = Math.sin(a + Math.PI / 2);
+  ctx.moveTo(x0 + nx * wide, y0 + ny * wide);
+  ctx.lineTo(x1 + nx * narrow, y1 + ny * narrow);
+  ctx.lineTo(x1 - nx * narrow, y1 - ny * narrow);
+  ctx.lineTo(x0 - nx * wide, y0 - ny * wide);
+  ctx.closePath();
+}
+
 function drownedAcolyte(ctx, time) {
+  // The robe: a heavy bell of wet cloth, its hem in tatters.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(-44, 0);
+      c.lineTo(-30, -104);
+      c.quadraticCurveTo(0, -124, 30, -104);
+      c.lineTo(44, 0);
+      c.lineTo(26, -8);
+      c.lineTo(12, 2);
+      c.lineTo(-4, -7);
+      c.lineTo(-20, 2);
+      c.lineTo(-34, -6);
+      c.closePath();
+    },
+    { lit: '#4c8b8a', mid: '#22565c', dark: '#0a2229' },
+    { top: -120, bottom: 2 },
+  );
+  // A pale stole down the front, and the stitch marks of a drowned order.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(232, 224, 200, 0.35)';
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(-40, 0);
-  ctx.lineTo(-24, -94);
-  ctx.quadraticCurveTo(0, -116, 24, -94);
-  ctx.lineTo(40, 0);
-  ctx.lineTo(22, -8);
-  ctx.lineTo(8, 2);
-  ctx.lineTo(-8, -6);
-  ctx.lineTo(-24, 2);
-  ctx.closePath();
-  const robe = ctx.createLinearGradient(-40, -110, 40, 0);
-  robe.addColorStop(0, '#3a7d80');
-  robe.addColorStop(0.55, '#1d4a52');
-  robe.addColorStop(1, '#0a2029');
-  ctx.fillStyle = robe;
-  ctx.fill();
-  ctx.strokeStyle = alpha(PALETTE.teal, 0.7);
-  ctx.lineWidth = 2;
+  ctx.moveTo(-6, -96);
+  ctx.quadraticCurveTo(2, -50, -4, -6);
   ctx.stroke();
-
-  // Hood with a void inside and two lantern-lit eyes.
-  ctx.beginPath();
-  ctx.moveTo(-26, -92);
-  ctx.quadraticCurveTo(-30, -140, 0, -146);
-  ctx.quadraticCurveTo(28, -140, 24, -92);
-  ctx.closePath();
-  ctx.fillStyle = '#173d44';
-  ctx.fill();
-  ctx.strokeStyle = alpha(PALETTE.teal, 0.45);
-  ctx.stroke();
-  ctx.fillStyle = '#04121a';
-  ctx.beginPath();
-  ctx.ellipse(0, -112, 17, 20, 0, 0, Math.PI * 2);
-  ctx.fill();
-  const glow = 0.6 + Math.sin(time * 2.4) * 0.2;
-  halo(ctx, 0, -114, 26, PALETTE.teal, glow * 0.5);
-  ctx.fillStyle = PALETTE.teal;
-  ctx.beginPath();
-  ctx.ellipse(-6, -114, 2.6, 3.6, 0, 0, Math.PI * 2);
-  ctx.ellipse(7, -114, 2.6, 3.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // A censer on a chain, spilling pale fire.
-  ctx.strokeStyle = 'rgba(160, 210, 200, 0.5)';
+  ctx.strokeStyle = 'rgba(232, 224, 200, 0.18)';
   ctx.lineWidth = 1.4;
+  for (let i = 0; i < 5; i += 1) {
+    const y = -20 - i * 14;
+    ctx.beginPath();
+    ctx.moveTo(-18, y);
+    ctx.lineTo(14, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // The hood, drawn over the robe's shoulders.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(-30, -96);
+      c.quadraticCurveTo(-36, -150, 0, -158);
+      c.quadraticCurveTo(34, -150, 28, -96);
+      c.quadraticCurveTo(0, -110, -30, -96);
+      c.closePath();
+    },
+    { lit: '#3f7879', mid: '#1c4a52', dark: '#0c262e' },
+    { top: -160, bottom: -90 },
+  );
+  ctx.save();
+  ctx.fillStyle = '#030d13';
   ctx.beginPath();
-  ctx.moveTo(30, -84);
-  ctx.lineTo(40, -40);
-  ctx.stroke();
-  halo(ctx, 40, -32, 30, PALETTE.brass, 0.3);
-  ctx.fillStyle = PALETTE.brassDark;
-  ctx.beginPath();
-  ctx.arc(40, -30, 8, 0, Math.PI * 2);
+  ctx.ellipse(0, -120, 16, 20, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+  const glow = 0.65 + Math.sin(time * 2.4) * 0.2;
+  halo(ctx, 0, -122, 30, PALETTE.teal, glow * 0.55);
+  ctx.fillStyle = '#bff5ec';
+  ctx.beginPath();
+  ctx.ellipse(-6, -122, 2.8, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(7, -122, 2.8, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // The drowned halo behind the hood: a ring of pale weed, not a disc.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(150, 220, 210, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, -128, 40, Math.PI * 0.15, Math.PI * 0.85, true);
+  ctx.stroke();
+  ctx.restore();
+
+  // A censer on its chain, still burning under water.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(200, 220, 210, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  limb(ctx, 30, -92, 44, -44, 1.6, 1.2);
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(44, -34);
+  const cage = ctx.createLinearGradient(0, -14, 0, 12);
+  cage.addColorStop(0, '#d9b477');
+  cage.addColorStop(1, '#7c5320');
+  ctx.fillStyle = cage;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 9, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  halo(ctx, 0, 0, 34, PALETTE.brass, 0.45);
+  ctx.fillStyle = '#fff2cc';
+  ctx.beginPath();
+  ctx.ellipse(0, 1 + Math.sin(time * 5) * 1.2, 4, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function barnacleCrawler(ctx, time) {
-  // Legs: four each side, jointed, scrabbling.
-  ctx.strokeStyle = '#20434a';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i += 1) {
-    const step = Math.sin(time * 2 + i * 1.4) * 6;
+  const legs = [-30, -16, 4, 20];
+  legs.forEach((x0, i) => {
+    const swing = Math.sin(time * 2 + i * 1.3) * 5;
     [-1, 1].forEach((side) => {
-      const baseX = side * 26;
-      ctx.beginPath();
-      ctx.moveTo(baseX, -34);
-      ctx.lineTo(baseX + side * 24, -20 + step);
-      ctx.lineTo(baseX + side * 38, 4 - step * 0.4);
-      ctx.stroke();
+      shadedShape(
+        ctx,
+        (c) => limb(c, x0, -34, x0 + side * 26, -16 + swing, 4.6, 2.2),
+        { lit: '#3f7b7c', mid: '#234f57', dark: '#0d2830' },
+        { top: -40, bottom: 4, weight: 1.6 },
+      );
+      shadedShape(
+        ctx,
+        (c) => limb(c, x0 + side * 26, -16 + swing, x0 + side * 40, 2 - swing * 0.4, 3.2, 1.4),
+        { lit: '#396f72', mid: '#1e464e', dark: '#0b242c' },
+        { top: -20, bottom: 6, weight: 1.4 },
+      );
     });
-  }
-  // Shell: a barnacle-encrusted dome.
-  ctx.beginPath();
-  ctx.moveTo(-46, -18);
-  ctx.quadraticCurveTo(-40, -84, 0, -88);
-  ctx.quadraticCurveTo(40, -84, 46, -18);
-  ctx.quadraticCurveTo(0, 6, -46, -18);
-  ctx.closePath();
-  const shell = ctx.createLinearGradient(0, -90, 0, 0);
-  shell.addColorStop(0, '#3f7c7c');
-  shell.addColorStop(0.55, '#235359');
-  shell.addColorStop(1, '#0d2a31');
-  ctx.fillStyle = shell;
-  ctx.fill();
-  ctx.strokeStyle = alpha(PALETTE.teal, 0.35);
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-  // Barnacle plates.
-  ctx.fillStyle = 'rgba(210, 235, 225, 0.16)';
-  [[-22, -56, 8], [10, -66, 10], [26, -40, 7], [-6, -34, 6], [-34, -30, 5]].forEach(([x, y, r]) => {
+  });
+  // Claws, held up like a drowned prayer.
+  [-1, 1].forEach((side) => {
+    shadedShape(
+      ctx,
+      (c) => {
+        c.moveTo(side * 30, -30);
+        c.quadraticCurveTo(side * 56, -52, side * 54, -74);
+        c.quadraticCurveTo(side * 40, -80, side * 30, -64);
+        c.closePath();
+      },
+      { lit: '#4a8788', mid: '#245057', dark: '#0c262e' },
+      { top: -80, bottom: -28 },
+    );
+  });
+  // The shell: a barnacled dome with a spine of ridges.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(-50, -16);
+      c.quadraticCurveTo(-46, -88, 0, -94);
+      c.quadraticCurveTo(46, -88, 50, -16);
+      c.quadraticCurveTo(0, 10, -50, -16);
+      c.closePath();
+    },
+    { lit: '#5b9a94', mid: '#2a5c62', dark: '#0d262d' },
+    { top: -96, bottom: 6 },
+  );
+  ctx.save();
+  ctx.strokeStyle = 'rgba(10, 30, 36, 0.45)';
+  ctx.lineWidth = 2;
+  [-30, -12, 8, 26].forEach((x) => {
+    ctx.beginPath();
+    ctx.moveTo(x, -88);
+    ctx.quadraticCurveTo(x + 6, -54, x + 2, -22);
+    ctx.stroke();
+  });
+  ctx.fillStyle = 'rgba(226, 238, 222, 0.28)';
+  [[-24, -58, 8], [8, -70, 10], [28, -44, 7], [-2, -38, 6], [-38, -32, 5], [18, -26, 4]].forEach(([x, y, r]) => {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   });
-  // Eye stalks.
+  ctx.restore();
+  // Eye stalks over the shell.
   [-14, 14].forEach((x) => {
-    ctx.strokeStyle = '#2b5b5c';
-    ctx.lineWidth = 3;
+    ctx.save();
+    ctx.strokeStyle = '#2f6263';
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x, -70);
-    ctx.lineTo(x * 1.3, -96);
+    ctx.moveTo(x, -84);
+    ctx.lineTo(x * 1.35, -108);
     ctx.stroke();
-    halo(ctx, x * 1.3, -98, 14, PALETTE.teal, 0.5);
-    ctx.fillStyle = PALETTE.teal;
+    ctx.restore();
+    halo(ctx, x * 1.35, -110, 16, PALETTE.teal, 0.55);
+    ctx.fillStyle = '#c9f7ef';
     ctx.beginPath();
-    ctx.arc(x * 1.3, -98, 4, 0, Math.PI * 2);
+    ctx.arc(x * 1.35, -110, 4.2, 0, Math.PI * 2);
     ctx.fill();
   });
 }
 
 function siltHound(ctx, time) {
-  // Body, hind and fore legs, head low and long.
-  ctx.fillStyle = '#2c5865';
-  ctx.beginPath();
-  ctx.ellipse(-6, -44, 46, 26, -0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = alpha(PALETTE.teal, 0.6);
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // Spined back.
-  ctx.fillStyle = '#4d8f96';
-  for (let i = 0; i < 6; i += 1) {
-    const x = -38 + i * 14;
+  // Legs first, so the body sits over them.
+  [[-34, 0], [-14, 0.9], [16, 1.6], [34, 2.4]].forEach(([x, phase]) => {
+    const swing = Math.sin(time * 3 + phase) * 5;
+    [-1, 1].forEach((side) => {
+      shadedShape(
+        ctx,
+        (c) => limb(c, x, -40, x + side * 8 + swing, -8, 5.4, 3),
+        { lit: '#3b6f78', mid: '#1f4450', dark: '#0a2029' },
+        { top: -46, bottom: 4, weight: 1.6 },
+      );
+    });
+  });
+  // Body, heavy at the shoulder.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(-56, -44);
+      c.quadraticCurveTo(-40, -76, 4, -74);
+      c.quadraticCurveTo(40, -72, 46, -50);
+      c.quadraticCurveTo(30, -22, -10, -26);
+      c.quadraticCurveTo(-44, -28, -56, -44);
+      c.closePath();
+    },
+    { lit: '#4b8791', mid: '#245662', dark: '#0c222b' },
+    { top: -80, bottom: -18 },
+  );
+  // Head, low and long, with a jaw of teeth.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(30, -62);
+      c.quadraticCurveTo(66, -66, 82, -44);
+      c.quadraticCurveTo(62, -28, 32, -34);
+      c.closePath();
+    },
+    { lit: '#548f97', mid: '#2a5b65', dark: '#0d242c' },
+    { top: -68, bottom: -26 },
+  );
+  ctx.save();
+  ctx.strokeStyle = '#e3ece0';
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 5; i += 1) {
     ctx.beginPath();
-    ctx.moveTo(x - 5, -64);
-    ctx.lineTo(x, -80 - Math.sin(i) * 6);
-    ctx.lineTo(x + 6, -63);
+    ctx.moveTo(46 + i * 6, -42);
+    ctx.lineTo(48 + i * 6, -35);
+    ctx.stroke();
+  }
+  // Spine ridge: fins, not spikes on wires.
+  ctx.fillStyle = 'rgba(96, 156, 160, 0.85)';
+  for (let i = 0; i < 6; i += 1) {
+    const x = -40 + i * 15;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, -70);
+    ctx.lineTo(x, -92 - Math.sin(i) * 5);
+    ctx.lineTo(x + 7, -69);
     ctx.closePath();
     ctx.fill();
   }
-  // Legs.
-  ctx.strokeStyle = '#1e414d';
-  ctx.lineWidth = 6;
-  [[-30, 0], [-12, 6], [16, -4], [30, 4]].forEach(([x, phase]) => {
-    const swing = Math.sin(time * 3 + phase) * 5;
-    [-1, 1].forEach((side) => {
-      ctx.beginPath();
-      ctx.moveTo(x, -34);
-      ctx.lineTo(x + side * 10 + swing, -10);
-      ctx.stroke();
-    });
-  });
-  // Head and jaw.
-  ctx.fillStyle = '#34626c';
+  ctx.restore();
+  halo(ctx, 54, -52, 20, PALETTE.teal, 0.6);
+  ctx.fillStyle = '#d6fbf1';
   ctx.beginPath();
-  ctx.moveTo(30, -56);
-  ctx.quadraticCurveTo(62, -60, 74, -40);
-  ctx.quadraticCurveTo(56, -30, 30, -34);
-  ctx.closePath();
+  ctx.arc(54, -52, 4, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = alpha(PALETTE.teal, 0.3);
+  // Tail.
+  ctx.save();
+  ctx.strokeStyle = '#2c5a63';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-54, -46);
+  ctx.quadraticCurveTo(-78, -60 + Math.sin(time * 2) * 6, -86, -34);
   ctx.stroke();
-  // Teeth and one bright eye.
-  ctx.strokeStyle = '#d8e6dc';
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i < 4; i += 1) {
-    ctx.beginPath();
-    ctx.moveTo(48 + i * 6, -40);
-    ctx.lineTo(50 + i * 6, -34);
-    ctx.stroke();
-  }
-  halo(ctx, 46, -50, 16, PALETTE.teal, 0.6);
-  ctx.fillStyle = PALETTE.teal;
-  ctx.beginPath();
-  ctx.arc(46, -50, 3.4, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.restore();
 }
 
 function gutteredWarden(ctx, time) {
-  // Armoured torso with a heavy pauldron each side.
-  ctx.beginPath();
-  ctx.moveTo(-44, 0);
-  ctx.lineTo(-38, -96);
-  ctx.quadraticCurveTo(0, -120, 38, -96);
-  ctx.lineTo(44, 0);
-  ctx.closePath();
-  const plate = ctx.createLinearGradient(-44, -110, 44, 0);
-  plate.addColorStop(0, '#4d7580');
-  plate.addColorStop(0.45, '#2a4e5a');
-  plate.addColorStop(1, '#102831');
-  ctx.fillStyle = plate;
-  ctx.fill();
-  ctx.strokeStyle = alpha(PALETTE.brass, 0.4);
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-  // Rivets.
-  ctx.fillStyle = alpha(PALETTE.brass, 0.55);
-  [[-30, -20], [30, -20], [-30, -54], [30, -54], [0, -36]].forEach(([x, y]) => {
+  // Cloak behind the plate.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(-48, 2);
+      c.lineTo(-42, -92);
+      c.quadraticCurveTo(0, -112, 42, -92);
+      c.lineTo(48, 2);
+      c.closePath();
+    },
+    { lit: '#33565e', mid: '#1b3841', dark: '#081a21' },
+    { top: -100, bottom: 4, weight: 2 },
+  );
+  // Breastplate.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(-34, -6);
+      c.lineTo(-38, -88);
+      c.quadraticCurveTo(0, -104, 38, -88);
+      c.lineTo(34, -6);
+      c.closePath();
+    },
+    { lit: '#6d8f92', mid: '#3c5f68', dark: '#132c34' },
+    { top: -110, bottom: 0 },
+  );
+  // Rivets and a seam down the plate.
+  ctx.save();
+  ctx.fillStyle = 'rgba(240, 210, 150, 0.55)';
+  [[-22, -22], [22, -22], [-22, -56], [22, -56], [0, -38], [-18, -74], [18, -74]].forEach(([x, y]) => {
     ctx.beginPath();
     ctx.arc(x, y, 2.6, 0, Math.PI * 2);
     ctx.fill();
   });
-  // Pauldrons.
+  ctx.strokeStyle = 'rgba(8, 20, 26, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -84);
+  ctx.lineTo(0, -10);
+  ctx.stroke();
+  ctx.restore();
+  // Pauldrons over the shoulders.
+  [-1, 1].forEach((side) => {
+    shadedShape(
+      ctx,
+      (c) => {
+        c.moveTo(side * 22, -92);
+        c.quadraticCurveTo(side * 58, -104, side * 60, -78);
+        c.quadraticCurveTo(side * 52, -60, side * 24, -66);
+        c.closePath();
+      },
+      { lit: '#7d9a9a', mid: '#44666d', dark: '#163038' },
+      { top: -106, bottom: -58 },
+    );
+  });
+  // Helm, visor and the burning slit.
+  shadedShape(
+    ctx,
+    (c) => {
+      c.moveTo(-22, -100);
+      c.quadraticCurveTo(-24, -146, 0, -152);
+      c.quadraticCurveTo(24, -146, 22, -100);
+      c.closePath();
+    },
+    { lit: '#7b9a9b', mid: '#3f636b', dark: '#132e36' },
+    { top: -156, bottom: -96 },
+  );
+  ctx.save();
+  ctx.fillStyle = '#08161c';
+  ctx.fillRect(-16, -130, 32, 9);
+  const slit = 0.65 + Math.sin(time * 3.3) * 0.25;
+  halo(ctx, 0, -126, 34, PALETTE.brass, slit * 0.6);
+  ctx.fillStyle = '#ffe6ad';
+  ctx.fillRect(-13, -128, 26, 4.4);
+  // Horns of the office.
+  ctx.strokeStyle = '#8a6a38';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
   [-1, 1].forEach((side) => {
     ctx.beginPath();
-    ctx.ellipse(side * 44, -92, 22, 18, side * 0.3, 0, Math.PI * 2);
-    ctx.fillStyle = '#284952';
-    ctx.fill();
-    ctx.strokeStyle = alpha(PALETTE.brass, 0.45);
+    ctx.moveTo(side * 14, -146);
+    ctx.quadraticCurveTo(side * 30, -164, side * 24, -178);
     ctx.stroke();
   });
-  // Helm with a burning slit.
+  ctx.restore();
+  // The broken lantern-staff in the right hand.
+  ctx.save();
+  ctx.strokeStyle = '#6f4f24';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-20, -108);
-  ctx.quadraticCurveTo(-22, -148, 0, -152);
-  ctx.quadraticCurveTo(22, -148, 20, -108);
-  ctx.closePath();
-  ctx.fillStyle = '#22434d';
-  ctx.fill();
-  ctx.strokeStyle = alpha(PALETTE.brass, 0.5);
+  ctx.moveTo(52, 4);
+  ctx.lineTo(60, -116);
   ctx.stroke();
-  const slit = 0.7 + Math.sin(time * 3.3) * 0.25;
-  halo(ctx, 0, -126, 30, PALETTE.brass, slit * 0.55);
-  ctx.fillStyle = PALETTE.brassLight;
-  ctx.fillRect(-12, -130, 24, 4);
-  // A broken lantern-staff in one hand.
-  ctx.strokeStyle = PALETTE.brassDark;
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(52, 2);
-  ctx.lineTo(58, -118);
-  ctx.stroke();
-  ctx.strokeStyle = '#2d4f58';
+  ctx.strokeStyle = '#cfae72';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(58, -130, 12, Math.PI * 0.15, Math.PI * 1.1);
+  ctx.arc(60, -130, 13, Math.PI * 0.15, Math.PI * 1.1);
   ctx.stroke();
-  halo(ctx, 58, -134, 34, PALETTE.teal, 0.28);
+  halo(ctx, 60, -134, 40, PALETTE.teal, 0.3);
+  ctx.restore();
 }
 
 function choirBelow(ctx, time) {

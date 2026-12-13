@@ -59,10 +59,10 @@ export function drawCardFace(ctx, def, level, x, y, w, h, opts = {}) {
 
   ctx.save();
   let nameSize = 14.5;
-  const nameMax = w - 80;
+  const nameMax = w - 76;
   ctx.font = `600 ${nameSize}px ${FONT.serif}`;
   let nameLines = wrapLines(ctx, def.nameAt(level), nameMax);
-  while (nameLines.length > 1 && nameSize > 11.5) {
+  while (nameLines.length > 1 && nameSize > 10.5) {
     nameSize -= 0.75;
     ctx.font = `600 ${nameSize}px ${FONT.serif}`;
     nameLines = wrapLines(ctx, def.nameAt(level), nameMax);
@@ -71,7 +71,7 @@ export function drawCardFace(ctx, def, level, x, y, w, h, opts = {}) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   nameLines.slice(0, 2).forEach((line, i) => {
-    ctx.fillText(line, w / 2 + 10, 22 + i * (nameSize + 1) - (nameLines.length > 1 ? (nameSize + 1) / 2 : 0));
+    ctx.fillText(line, w / 2 + 10, 21 + i * (nameSize + 1.5) - (nameLines.length > 1 ? (nameSize + 1.5) / 2 : 0));
   });
   ctx.restore();
 
